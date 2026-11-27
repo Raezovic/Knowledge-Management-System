@@ -1,0 +1,9 @@
+{
+  "name": "@kms/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "echo \"Frontend Vite shell will be fully wired in Milestone 6\""
+  }
+}

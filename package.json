@@ -1,0 +1,25 @@
+{
+  "name": "ai-business-kms-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Business Knowledge Management & Executive Briefing System (OSS & Commercial Dual-Edition)",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build:server": "npm --prefix server run build",
+    "build:client": "npm --prefix client run build",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres",
+    "db:generate": "npm --prefix server run db:generate",
+    "db:migrate": "npm --prefix server run db:migrate",
+    "db:verify": "npm --prefix server run db:verify"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

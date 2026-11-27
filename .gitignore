@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+build/
+**/dist/
+**/build/
+
+# Environment & Secrets (NEVER COMMIT)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Uploaded or temporary client files (NEVER COMMIT)
+uploads/
+**/uploads/
+tmp/
+**/tmp/
+
+# Database volumes & dumps
+pgdata/
+*.sql.gz
+*.dump
+
+# Logs & OS artifacts
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Personal Learning Journal (Uncommitted local study handbook)
+LEARNING_JOURNAL.md
+
