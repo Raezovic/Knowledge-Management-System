@@ -6,6 +6,16 @@ Distills messy meeting transcripts, PDF/Word reports, and CSV/Excel financial sp
 
 ---
 
+## 📸 Visual Product Tour
+
+| 1. Editorial Executive Sign-In & Architecture Showcase | 2. Morning Executive Dispatch (Wins, Watchlist & Action Plan) |
+| :---: | :---: |
+| ![Executive Sign-In](./docs/screenshots/01-executive-login.jpg) | ![Morning Executive Dispatch](./docs/screenshots/02-morning-dispatch.jpg) |
+| **3. Company Archive & Bespoke Financial Ledger Folios** | **4. Consult Your Chief of Staff (Dynamic Hybrid RAG Q&A)** |
+| ![Archive & Financial Ledger](./docs/screenshots/03-financial-ledger.jpg) | ![Consult Your Chief of Staff](./docs/screenshots/04-consult-advisor.jpg) |
+
+---
+
 ## ✨ Core Capabilities
 
 1. **Morning Executive Dispatch (`GET /api/briefings/latest` & `POST /api/briefings/generate`):**
