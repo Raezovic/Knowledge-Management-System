@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
 import mammoth from 'mammoth';
 import pdfParse from 'pdf-parse';
 import { db } from '../db/index.js';
@@ -5,6 +7,7 @@ import { businessMetrics, documentChunks, documents } from '../db/schema.js';
 import { chunkTextWithOverlap } from '../utils/chunker.js';
 import { validateFileMagicBytes } from '../utils/file-security.js';
 import { parseStructuredMetricsBuffer } from '../utils/metric-parser.js';
+import { invalidateOrganizationRagCache } from '../utils/quota-cache.js';
 import { generateChunkEmbeddings } from './gemini.service.js';
 
 export interface IngestInfoDumpInput {
@@ -61,6 +64,33 @@ async function extractTextFromUnstructuredBuffer(
  *    strictly scoped to `organizationId`.
  */
 export async function ingestInfoDump(input: IngestInfoDumpInput) {
+  const contentHash = crypto
+    .createHash('sha256')
+    .update(input.content.trim())
+    .digest('hex');
+
+  // Quota Optimization: Check if this exact note was already indexed by this organization (0 API calls)
+  const [existingDoc] = await db
+    .select()
+    .from(documents)
+    .where(
+      and(
+        eq(documents.organizationId, input.organizationId),
+        eq(documents.contentHash, contentHash)
+      )
+    )
+    .limit(1);
+
+  if (existingDoc) {
+    return {
+      document: existingDoc,
+      chunkCount: existingDoc.chunkCount,
+      embeddingModel: 'deduplicated-sha256-cache',
+      usedLocalEmbeddingFallback: false,
+      deduplicated: true,
+    };
+  }
+
   const chunks = chunkTextWithOverlap(input.content);
   if (chunks.length === 0) {
     throw new Error('Info dump content cannot be empty after normalization.');
@@ -82,6 +112,7 @@ export async function ingestInfoDump(input: IngestInfoDumpInput) {
         sourceType: 'INFO_DUMP',
         mimeType: 'text/plain',
         fileSizeBytes: Buffer.byteLength(input.content, 'utf8'),
+        contentHash,
         rawText: input.content,
         status: 'READY',
         chunkCount: chunks.length,
@@ -110,6 +141,8 @@ export async function ingestInfoDump(input: IngestInfoDumpInput) {
     return doc!;
   });
 
+  invalidateOrganizationRagCache(input.organizationId);
+
   return {
     document: createdDoc,
     chunkCount: chunks.length,
@@ -131,6 +164,32 @@ export async function ingestUploadedFile(input: IngestFileInput) {
   const validated = validateFileMagicBytes(input.buffer, input.originalFilename);
   const documentTitle = input.title?.trim() || validated.sanitizedFilename;
   const capturedAtIso = new Date().toISOString();
+
+  // Quota Optimization: SHA-256 content deduplication within the same organization (0 API calls)
+  const [existingFileDoc] = await db
+    .select()
+    .from(documents)
+    .where(
+      and(
+        eq(documents.organizationId, input.organizationId),
+        eq(documents.contentHash, validated.sha256Hash)
+      )
+    )
+    .limit(1);
+
+  if (existingFileDoc) {
+    return {
+      document: existingFileDoc,
+      detectedType: validated.detectedType,
+      chunkCount: existingFileDoc.chunkCount,
+      metricsInsertedCount: 0,
+      rowCount: existingFileDoc.metadata?.rowCount ?? 0,
+      columns: existingFileDoc.metadata?.columns ?? [],
+      embeddingModel: 'deduplicated-sha256-cache',
+      usedLocalEmbeddingFallback: false,
+      deduplicated: true,
+    };
+  }
 
   // Branch A: Structured Analytics File (CSV / XLSX) -> business_metrics + summary chunk
   if (validated.isStructuredMetricFile) {
@@ -207,6 +266,8 @@ export async function ingestUploadedFile(input: IngestFileInput) {
       return doc!;
     });
 
+    invalidateOrganizationRagCache(input.organizationId);
+
     return {
       document: createdDoc,
       detectedType: validated.detectedType,
@@ -278,6 +339,8 @@ export async function ingestUploadedFile(input: IngestFileInput) {
 
     return doc!;
   });
+
+  invalidateOrganizationRagCache(input.organizationId);
 
   return {
     document: createdDoc,

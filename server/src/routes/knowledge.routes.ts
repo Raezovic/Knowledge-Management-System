@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { Router, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
@@ -7,6 +7,7 @@ import { businessMetrics, documents } from '../db/schema.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
 import { ingestInfoDump } from '../services/ingestion.service.js';
+import { invalidateOrganizationRagCache } from '../utils/quota-cache.js';
 
 export const knowledgeRouter = Router();
 
@@ -101,6 +102,7 @@ knowledgeRouter.get(
         fileSizeBytes: documents.fileSizeBytes,
         status: documents.status,
         chunkCount: documents.chunkCount,
+        rawText: documents.rawText,
         metadata: documents.metadata,
         createdAt: documents.createdAt,
       })
@@ -148,3 +150,46 @@ knowledgeRouter.get(
     });
   }
 );
+
+const docIdParamSchema = z.object({
+  id: z.string().uuid('Document ID must be a valid UUID'),
+});
+
+// ============================================================================
+// 4. DELETE /api/knowledge/documents/:id — Tenant-Scoped Document Removal
+// ============================================================================
+knowledgeRouter.delete(
+  '/documents/:id',
+  requireAuth,
+  validateRequest({ params: docIdParamSchema }),
+  async (req: Request, res: Response) => {
+    const user = req.user!;
+    const { id: docId } = req.params as z.infer<typeof docIdParamSchema>;
+
+    const [deleted] = await db
+      .delete(documents)
+      .where(
+        and(
+          eq(documents.id, docId),
+          eq(documents.organizationId, user.organizationId)
+        )
+      )
+      .returning({ id: documents.id, title: documents.title });
+
+    if (!deleted) {
+      res.status(404).json({
+        error: 'DocumentNotFound',
+        message: 'Document not found in your organization archive.',
+      });
+      return;
+    }
+
+    invalidateOrganizationRagCache(user.organizationId);
+
+    res.status(200).json({
+      message: `Removed "${deleted.title}" from archive`,
+      deletedId: deleted.id,
+    });
+  }
+);
+

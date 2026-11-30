@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 import { env } from '../config/env.js';
+import { getCachedEmbedding, setCachedEmbedding } from '../utils/quota-cache.js';
 
 const EMBEDDING_DIMENSIONS = 768;
 
@@ -75,11 +76,23 @@ export async function generateEmbedding(text: string): Promise<{
   modelUsed: string;
   usedFallback: boolean;
 }> {
+  // 1. Check in-memory normalized text embedding cache first (0 API tokens if hit)
+  const cached = getCachedEmbedding(text);
+  if (cached) {
+    return {
+      embedding: cached,
+      modelUsed: `${env.GEMINI_EMBEDDING_MODEL} (cached)`,
+      usedFallback: false,
+    };
+  }
+
   const client = getGeminiClient();
 
   if (!client) {
+    const devVec = generateDeterministicDevEmbedding(text);
+    setCachedEmbedding(text, devVec);
     return {
-      embedding: generateDeterministicDevEmbedding(text),
+      embedding: devVec,
       modelUsed: 'local-deterministic-768-fallback',
       usedFallback: true,
     };
@@ -101,6 +114,8 @@ export async function generateEmbedding(text: string): Promise<{
       } dimensions (expected ${EMBEDDING_DIMENSIONS}).`
     );
   }
+
+  setCachedEmbedding(text, values);
 
   return {
     embedding: values,

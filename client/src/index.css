@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --palette-navy: #244855;
+  --palette-coral: #E64833;
+  --palette-umber: #874F41;
+  --palette-sage: #90AEAD;
+  --palette-cream: #FBE9D0;
+}
+
+body {
+  background-color: #FDF6EC;
+  background-image:
+    radial-gradient(at 10% 5%, rgba(251, 233, 208, 0.85) 0px, transparent 55%),
+    radial-gradient(at 92% 12%, rgba(144, 174, 173, 0.25) 0px, transparent 50%),
+    radial-gradient(at 50% 95%, rgba(230, 72, 51, 0.08) 0px, transparent 55%);
+  color: #244855;
+}
+
+/* Custom warm editorial scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FBE9D0;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #90AEAD;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #244855;
+}

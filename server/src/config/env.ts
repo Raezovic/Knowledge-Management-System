@@ -50,6 +50,10 @@ const envSchema = z.object({
   GEMINI_EMBEDDING_MODEL: z.string().default('text-embedding-004'),
   GEMINI_FAST_MODEL: z.string().default('gemini-2.5-flash'),
   GEMINI_PRO_MODEL: z.string().default('gemini-2.5-pro'),
+  ENABLE_BRIEFING_CRON: z
+    .string()
+    .default('false')
+    .transform((val) => val.toLowerCase() === 'true'),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

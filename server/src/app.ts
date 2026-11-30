@@ -7,6 +7,8 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { checkDatabaseHealth } from './db/pool.js';
 import { authRouter } from './routes/auth.routes.js';
+import { briefingsRouter } from './routes/briefings.routes.js';
+import { chatRouter } from './routes/chat.routes.js';
 import { filesRouter } from './routes/files.routes.js';
 import { knowledgeRouter } from './routes/knowledge.routes.js';
 
@@ -108,6 +110,8 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/knowledge', knowledgeRouter);
   app.use('/api/files', filesRouter);
+  app.use('/api/chat', chatRouter);
+  app.use('/api/briefings', briefingsRouter);
 
   // 8. 404 Catch-All Handler
   app.use((req: Request, res: Response) => {

@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { checkDatabaseHealth, closeDatabasePool } from './db/pool.js';
+import { startMorningBriefingCronScheduler } from './services/briefing.service.js';
 
 async function bootstrap() {
   const app = createApp();
@@ -25,6 +26,10 @@ async function bootstrap() {
       `🚀 [Server] AI Business KMS (${env.EDITION.toUpperCase()} Edition) running on http://localhost:${env.PORT}`
     );
     console.log(`🩺 [Health] Probe available at http://localhost:${env.PORT}/health`);
+    if (env.ENABLE_BRIEFING_CRON) {
+      startMorningBriefingCronScheduler();
+      console.log('⏰ [Cron] Automated daily 07:00 AM briefing scheduler enabled.');
+    }
   });
 
   // Graceful shutdown: stop accepting new HTTP requests and drain SQL pool connections cleanly
