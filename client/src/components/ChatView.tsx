@@ -9,10 +9,12 @@ import {
   SpinnerGap,
   TrendUp,
 } from '@phosphor-icons/react';
+import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import {
+  api,
   streamRagChatQuery,
   type RetrievedChunkCitation,
   type SqlMetricSummary,
@@ -33,10 +35,10 @@ interface ChatViewProps {
   onSelectCitation: (citation: ActiveCitation) => void;
 }
 
-const SUGGESTED_QUESTIONS = [
-  'What is our latest monthly recurring revenue (MRR) and why is European onboarding delayed?',
-  'Summarize our biggest Q4 sales wins and the top action items for our team.',
-  'How did our customer churn rate and active customer count trend recently?',
+const DEFAULT_FALLBACK_QUESTIONS = [
+  'What are the top priorities, wins, and bottlenecks across our company archive right now?',
+  'Summarize our latest financial ledger performance and key action items.',
+  'What operational or customer risks should leadership focus on this week?',
 ];
 
 export function ChatView({ onSelectCitation }: ChatViewProps) {
@@ -44,6 +46,78 @@ export function ChatView({ onSelectCitation }: ChatViewProps) {
   const [deepAnalysis, setDeepAnalysis] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+
+  // Pull the tenant's actual indexed documents, SQL metrics, and latest briefing from TanStack Query cache (0 AI tokens!)
+  const docsQuery = useQuery({
+    queryKey: ['documents'],
+    queryFn: api.getDocuments,
+  });
+
+  const metricsQuery = useQuery({
+    queryKey: ['metricsSummary'],
+    queryFn: api.getMetricsSummary,
+  });
+
+  const briefingQuery = useQuery({
+    queryKey: ['briefings', 'latest'],
+    queryFn: api.getLatestBriefing,
+  });
+
+  /**
+   * Dynamically generates context-aware suggested questions tailored to the exact
+   * documents, KPIs, and briefing risks currently stored in this company's PostgreSQL vault
+   * — using 0 Gemini API tokens!
+   */
+  const dynamicSuggestedQuestions = useMemo(() => {
+    const suggestions: string[] = [];
+    const docs = docsQuery.data?.documents ?? [];
+    const metrics = metricsQuery.data?.metricsSummary ?? [];
+    const latestBriefing = briefingQuery.data?.briefing;
+
+    // 1. If the company has uploaded financial/KPI spreadsheets, build a question naming their actual KPIs!
+    if (metrics.length > 0) {
+      const kpiNames = metrics
+        .slice(0, 2)
+        .map((m) => m.metricLabel.replace(/_/g, ' '))
+        .join(' and ');
+      suggestions.push(
+        `How did our ${kpiNames} perform across recent periods, and what drove those numbers?`
+      );
+    }
+
+    // 2. If the company has an active risk in their Morning Dispatch, suggest drilling into it
+    if (latestBriefing && latestBriefing.risksAndAnomalies.length > 0) {
+      const topRisk = latestBriefing.risksAndAnomalies[0]!;
+      suggestions.push(
+        `Give me a root-cause breakdown and action plan for "${topRisk.title}".`
+      );
+    }
+
+    // 3. If the company has uploaded specific documents or memos, build a question referencing the most recent one
+    const latestNoteOrDoc = docs.find((d) => d.sourceType !== 'CSV' && d.sourceType !== 'XLSX') ?? docs[0];
+    if (latestNoteOrDoc) {
+      suggestions.push(
+        `What are the key takeaways, commercial impacts, and action items inside "${latestNoteOrDoc.title}"?`
+      );
+    }
+
+    // 4. Cross-archive synthesis question if there are multiple items
+    if (docs.length > 1 && suggestions.length < 3) {
+      suggestions.push(
+        `Synthesize the biggest wins and leadership commitments across our ${docs.length} archived records.`
+      );
+    }
+
+    // Pad with general executive inquiries if the vault is brand new / empty
+    for (const fallback of DEFAULT_FALLBACK_QUESTIONS) {
+      if (suggestions.length >= 3) break;
+      if (!suggestions.includes(fallback)) {
+        suggestions.push(fallback);
+      }
+    }
+
+    return suggestions.slice(0, 3);
+  }, [docsQuery.data, metricsQuery.data, briefingQuery.data]);
 
   const handleAsk = async (promptText: string) => {
     const trimmed = promptText.trim();
@@ -171,9 +245,9 @@ export function ChatView({ onSelectCitation }: ChatViewProps) {
             </div>
             <div className="space-y-2.5 pt-2 text-left">
               <div className="text-xs font-semibold text-palette-umber text-center uppercase tracking-wider">
-                Sample Inquiries
+                Tailored to Your Archive & Ledger
               </div>
-              {SUGGESTED_QUESTIONS.map((q) => (
+              {dynamicSuggestedQuestions.map((q) => (
                 <motion.button
                   whileHover={{ x: 4 }}
                   key={q}
@@ -306,7 +380,7 @@ export function ChatView({ onSelectCitation }: ChatViewProps) {
           e.preventDefault();
           void handleAsk(question);
         }}
-        className="p-4 bg-palette-cream/50 border-t border-palette-creamWarm flex items-center gap-3"
+        className="p-4 bg-palette-cream/50 border-t border-palette-creamWarm flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3"
       >
         <input
           type="text"
@@ -321,7 +395,7 @@ export function ChatView({ onSelectCitation }: ChatViewProps) {
           whileTap={{ scale: 0.98 }}
           type="submit"
           disabled={isStreaming || question.trim().length < 3}
-          className="inline-flex items-center gap-2 px-6 py-3 bg-palette-coral hover:bg-palette-coralHover text-white text-xs font-semibold rounded-2xl shadow-md disabled:opacity-50 transition-all cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-palette-coral hover:bg-palette-coralHover text-white text-xs font-semibold rounded-2xl shadow-md disabled:opacity-50 transition-all cursor-pointer shrink-0"
         >
           {isStreaming ? (
             <SpinnerGap weight="bold" className="w-4 h-4 animate-spin" />

@@ -3,6 +3,7 @@ import {
   Buildings,
   CheckCircle,
   Compass,
+  Key,
   LockKey,
   NewspaperClipping,
   ShieldCheck,
@@ -11,6 +12,7 @@ import {
 import { motion } from 'framer-motion';
 import React, { useState } from 'react';
 import { api } from '../lib/api.js';
+import { APP_BRAND_NAME, APP_TAGLINE } from '../lib/utils.js';
 
 interface AuthScreenProps {
   onSuccess: () => void;
@@ -18,12 +20,21 @@ interface AuthScreenProps {
 
 export function AuthScreen({ onSuccess }: AuthScreenProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('founder@acme.io');
-  const [password, setPassword] = useState('SuperSafePassword2026');
-  const [fullName, setFullName] = useState('Alex Mercer');
-  const [organizationName, setOrganizationName] = useState('Acme Corp Intelligence');
+  // Production-ready empty initial inputs (with 1-click Demo Fill helper in local dev)
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [organizationName, setOrganizationName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const fillDemoAccount = () => {
+    setEmail('founder@acme.io');
+    setPassword('SuperSafePassword2026');
+    setFullName('Alex Mercer');
+    setOrganizationName('Acme Corp Intelligence');
+    setError(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,10 +112,10 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
           </div>
           <div>
             <span className="font-serif text-xl font-semibold tracking-tight text-palette-cream block">
-              Vespera Dispatch
+              {APP_BRAND_NAME}
             </span>
             <span className="text-xs text-palette-sage tracking-wide uppercase font-medium">
-              Executive Knowledge & Morning Briefing Studio
+              {APP_TAGLINE}
             </span>
           </div>
         </motion.div>
@@ -131,39 +142,39 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
             figures and one-click source proof.
           </p>
 
-          {/* Mini Illustrated Preview Card */}
+          {/* Architectural Capabilities Showcase Card (Industry-neutral for any B2B client) */}
           <div className="p-5 rounded-2xl bg-palette-navyDark/75 border border-palette-sage/25 backdrop-blur-xs space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-serif italic text-palette-cream">
-                Sample Morning Dispatch — Issue No. 42
+                Executive Intelligence Architecture
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-palette-coral/20 text-palette-coral border border-palette-coral/40 font-medium">
-                Live Preview
+                Multi-Source Synthesis
               </span>
             </div>
             <div className="grid grid-cols-3 gap-3 pt-1">
               <div className="p-3 rounded-xl bg-palette-navy/90 border border-palette-sage/20">
                 <span className="text-[11px] text-palette-sage block">
-                  Verified Revenue
+                  Morning Dispatch
                 </span>
-                <span className="font-serif text-lg font-semibold text-palette-cream">
-                  $168,000
-                </span>
-              </div>
-              <div className="p-3 rounded-xl bg-palette-navy/90 border border-palette-sage/20">
-                <span className="text-[11px] text-palette-sage block">
-                  Growth Pulse
-                </span>
-                <span className="font-serif text-lg font-semibold text-palette-coral">
-                  +17.9%
+                <span className="font-serif text-sm sm:text-base font-semibold text-palette-cream">
+                  Wins & Watchlist
                 </span>
               </div>
               <div className="p-3 rounded-xl bg-palette-navy/90 border border-palette-sage/20">
                 <span className="text-[11px] text-palette-sage block">
-                  Sources Linked
+                  Financial Ledger
                 </span>
-                <span className="font-serif text-lg font-semibold text-palette-cream">
-                  100% Cited
+                <span className="font-serif text-sm sm:text-base font-semibold text-palette-coral">
+                  Exact SQL Math
+                </span>
+              </div>
+              <div className="p-3 rounded-xl bg-palette-navy/90 border border-palette-sage/20">
+                <span className="text-[11px] text-palette-sage block">
+                  Source Provenance
+                </span>
+                <span className="font-serif text-sm sm:text-base font-semibold text-palette-cream">
+                  100% Footnoted
                 </span>
               </div>
             </div>
@@ -205,10 +216,23 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
           className="w-full max-w-md bg-white border-2 border-palette-creamWarm rounded-3xl shadow-editorial p-8"
         >
           <div className="mb-6">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-palette-umber bg-palette-cream px-3 py-1 rounded-full mb-3 border border-palette-umber/20">
-              <Buildings weight="duotone" className="w-4 h-4 text-palette-coral" />
-              {mode === 'login' ? 'Executive Desk' : 'New Workspace Edition'}
-            </span>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-palette-umber bg-palette-cream px-3 py-1 rounded-full border border-palette-umber/20">
+                <Buildings weight="duotone" className="w-4 h-4 text-palette-coral" />
+                {mode === 'login' ? 'Executive Desk' : 'New Workspace Edition'}
+              </span>
+              {import.meta.env.DEV && (
+                <button
+                  type="button"
+                  onClick={fillDemoAccount}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-palette-navy bg-palette-sage/25 hover:bg-palette-sage/40 px-2.5 py-1 rounded-full border border-palette-sage transition-colors cursor-pointer"
+                  title="Quick-fill demo account credentials for local testing"
+                >
+                  <Key weight="duotone" className="w-3.5 h-3.5 text-palette-coral" />
+                  <span>Quick Fill Demo</span>
+                </button>
+              )}
+            </div>
             <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-palette-navy">
               {mode === 'login' ? 'Open Today’s Dispatch' : 'Establish Your Desk'}
             </h2>

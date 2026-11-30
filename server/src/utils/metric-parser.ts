@@ -1,5 +1,6 @@
 import { parse as parseCsvSync } from 'csv-parse/sync';
 import * as XLSX from 'xlsx';
+import { env } from '../config/env.js';
 
 export interface ParsedBusinessMetricRow {
   metricKey: string;
@@ -30,18 +31,34 @@ function toMetricKeySlug(label: string): string {
 
 function inferUnitFromHeaderOrValue(header: string, rawVal: string): string {
   const lower = header.toLowerCase();
+  const upperVal = rawVal.toUpperCase();
+
+  // Detect explicit currency codes or symbols in header or cell value
+  if (lower.includes('kes') || lower.includes('ksh') || upperVal.includes('KES') || upperVal.includes('KSH')) {
+    return 'KES';
+  }
+  if (rawVal.includes('£') || lower.includes('gbp') || upperVal.includes('GBP')) {
+    return 'GBP';
+  }
+  if (rawVal.includes('€') || lower.includes('eur') || upperVal.includes('EUR')) {
+    return 'EUR';
+  }
+  if (rawVal.includes('$') || lower.includes('usd') || upperVal.includes('USD')) {
+    return 'USD';
+  }
+
   if (
-    rawVal.includes('$') ||
-    lower.includes('usd') ||
     lower.includes('revenue') ||
     lower.includes('mrr') ||
     lower.includes('arr') ||
     lower.includes('cost') ||
     lower.includes('spend') ||
     lower.includes('expense') ||
-    lower.includes('profit')
+    lower.includes('profit') ||
+    lower.includes('price') ||
+    lower.includes('budget')
   ) {
-    return 'USD';
+    return env.DEFAULT_CURRENCY;
   }
   if (
     rawVal.includes('%') ||
@@ -101,7 +118,9 @@ function parseNumericDecimal(raw: unknown): string | null {
   }
   if (typeof raw !== 'string') return null;
 
-  const cleaned = raw.replace(/[$,%\s,]/g, '').trim();
+  const cleaned = raw
+    .replace(/(\bKES\b|\bKSH\b|\bUSD\b|\bEUR\b|\bGBP\b|[$,£€%\s,])/gi, '')
+    .trim();
   if (!cleaned || !/^-?\d+(\.\d+)?$/.test(cleaned)) {
     return null;
   }

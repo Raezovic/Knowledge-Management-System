@@ -8,7 +8,7 @@ import {
 } from '@phosphor-icons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen.js';
 import { BriefingView } from './components/BriefingView.js';
 import { CitationDrawer, type ActiveCitation } from './components/CitationDrawer.js';
@@ -16,6 +16,7 @@ import { ChatView } from './components/ChatView.js';
 import { QuickDumpModal } from './components/QuickDumpModal.js';
 import { VaultView } from './components/VaultView.js';
 import { api } from './lib/api.js';
+import { APP_BRAND_NAME } from './lib/utils.js';
 
 export function App() {
   const queryClient = useQueryClient();
@@ -28,6 +29,14 @@ export function App() {
     queryFn: api.getMe,
     retry: false,
   });
+
+  // Dynamically update browser tab title to match the signed-in client's company name
+  useEffect(() => {
+    const orgName = authQuery.data?.organization?.name;
+    document.title = orgName
+      ? `${orgName} — ${APP_BRAND_NAME}`
+      : `${APP_BRAND_NAME} — Executive Briefing Studio`;
+  }, [authQuery.data?.organization?.name]);
 
   if (authQuery.isLoading) {
     return (
@@ -59,28 +68,64 @@ export function App() {
 
   return (
     <div className="min-h-screen text-palette-navy flex flex-col">
-      {/* Top Bespoke Editorial Header */}
-      <header className="bg-palette-creamSoft/90 backdrop-blur-md border-b border-palette-creamWarm sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      {/* Top Bespoke Editorial Header (Fully Responsive Mobile + Desktop) */}
+      <header className="bg-palette-creamSoft/95 backdrop-blur-md border-b border-palette-creamWarm sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-3">
           {/* Left Emblem & Company Masthead */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-palette-navy text-palette-cream flex items-center justify-center shadow-sm">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-palette-navy text-palette-cream flex items-center justify-center shadow-sm shrink-0">
               <Compass weight="duotone" className="w-5 h-5 text-palette-coral" />
             </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <span className="font-serif text-lg font-semibold tracking-tight text-palette-navy">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-serif text-base sm:text-lg font-semibold tracking-tight text-palette-navy truncate">
                   {organization?.name ?? 'Vespera Dispatch'}
                 </span>
-                <span className="text-[11px] font-semibold px-2.5 py-0.5 bg-palette-cream text-palette-umber border border-palette-umber/20 rounded-full">
+                <span className="hidden sm:inline-block text-[11px] font-semibold px-2.5 py-0.5 bg-palette-cream text-palette-umber border border-palette-umber/20 rounded-full shrink-0">
                   Executive Edition
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Center Animated Navigation Tabs */}
-          <nav className="flex items-center gap-1 bg-palette-cream p-1 rounded-2xl border border-palette-creamWarm">
+          {/* Right Quick-Memo Button & User Badge (Ordered second on mobile so top row stays clean) */}
+          <div className="flex items-center gap-2 sm:gap-3 order-2 md:order-3">
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              type="button"
+              onClick={() => setQuickDumpOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-xs font-semibold bg-palette-coral text-white rounded-xl shadow-xs hover:bg-palette-coralHover transition-colors cursor-pointer shrink-0"
+              title="Jot an Executive Memo (Ctrl+K or Cmd+K)"
+            >
+              <NotePencil weight="duotone" className="w-4 h-4" />
+              <span>Jot Memo</span>
+              <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 bg-palette-navyDark/40 rounded text-[10px] font-mono text-palette-cream">
+                ⌘K
+              </kbd>
+            </motion.button>
+
+            <div className="hidden lg:flex items-center gap-2 text-xs pl-2 border-l border-palette-creamWarm">
+              <div className="w-8 h-8 rounded-full bg-palette-umber text-palette-cream font-serif font-semibold flex items-center justify-center text-xs shrink-0">
+                {user.fullName.charAt(0).toUpperCase()}
+              </div>
+              <span className="font-semibold text-palette-navy truncate max-w-[140px]">
+                {user.fullName}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="w-9 h-9 inline-flex items-center justify-center bg-palette-cream border border-palette-creamWarm text-palette-umber hover:bg-palette-coral hover:border-palette-coral hover:text-white rounded-xl transition-all cursor-pointer shrink-0"
+              title="Sign Out"
+            >
+              <SignOut weight="bold" className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Center Animated Navigation Tabs (Full-width scrollable pill bar on mobile, centered on desktop) */}
+          <nav className="w-full md:w-auto order-3 md:order-2 flex items-center justify-between md:justify-center gap-1 bg-palette-cream p-1 rounded-2xl border border-palette-creamWarm overflow-x-auto">
             {[
               {
                 id: 'briefing' as const,
@@ -105,7 +150,7 @@ export function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl transition-colors cursor-pointer ${
+                  className={`relative flex-1 md:flex-initial inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 text-xs font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
                     isActive
                       ? 'text-palette-cream'
                       : 'text-palette-umber hover:text-palette-navy'
@@ -120,7 +165,7 @@ export function App() {
                   )}
                   <Icon
                     weight="duotone"
-                    className={`w-4 h-4 relative z-10 ${
+                    className={`w-4 h-4 relative z-10 shrink-0 ${
                       isActive ? 'text-palette-coral' : 'text-palette-umber'
                     }`}
                   />
@@ -129,40 +174,6 @@ export function App() {
               );
             })}
           </nav>
-
-          {/* Right Quick-Memo Button & User Badge */}
-          <div className="flex items-center gap-3">
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              type="button"
-              onClick={() => setQuickDumpOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-palette-coral text-white rounded-xl shadow-xs hover:bg-palette-coralHover transition-colors cursor-pointer"
-              title="Jot an Executive Memo (Ctrl+K or Cmd+K)"
-            >
-              <NotePencil weight="duotone" className="w-4 h-4" />
-              <span>Jot Memo</span>
-              <kbd className="ml-1 px-1.5 py-0.5 bg-palette-navyDark/40 rounded text-[10px] font-mono text-palette-cream">
-                ⌘K
-              </kbd>
-            </motion.button>
-
-            <div className="hidden md:flex items-center gap-2 text-xs pl-2 border-l border-palette-creamWarm">
-              <div className="w-8 h-8 rounded-full bg-palette-umber text-palette-cream font-serif font-semibold flex items-center justify-center text-xs">
-                {user.fullName.charAt(0).toUpperCase()}
-              </div>
-              <span className="font-semibold text-palette-navy">{user.fullName}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              className="w-9 h-9 inline-flex items-center justify-center bg-palette-cream border border-palette-creamWarm text-palette-umber hover:bg-palette-coral hover:border-palette-coral hover:text-white rounded-xl transition-all cursor-pointer shrink-0"
-              title="Sign Out"
-            >
-              <SignOut weight="bold" className="w-4 h-4" />
-            </button>
-          </div>
         </div>
       </header>
 

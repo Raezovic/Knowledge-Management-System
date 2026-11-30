@@ -87,6 +87,29 @@ npm run dev:client
 
 Open **http://localhost:5173** in your browser to enter the **Vespera Dispatch** Executive Studio!
 
+### 6. Visually Inspect Database Tables & Relationships (Drizzle Studio)
+To browse all 6 PostgreSQL tables (`organizations`, `users`, `documents`, `document_chunks`, `business_metrics`, `briefings`), inspect `vector(768)` embeddings, and view foreign-key relationships in a web GUI:
+```powershell
+npm run db:studio
+```
+Then open **https://local.drizzle.studio** in your browser.
+
+---
+
+## 🌐 Production Cloud Deployment (Railway / Render / Fly.io / Client VPS)
+
+In production, the compiled React frontend (`client/dist`) is served directly by the hardened Express server on a single port (`PORT=4000`), eliminating cross-domain cookie and CORS complexity:
+
+```powershell
+# Build both Frontend SPA and Backend TypeScript, then start the unified production server:
+npm run build
+npm run start
+```
+Or build and run the unified multi-stage production container via our [Dockerfile](file:///c:/Users/ADMIN/VScodeProjects/Knowledege%20Mangement%20System/Dockerfile):
+```powershell
+docker build -t vespera-kms:latest .
+```
+
 ---
 
 ## 🏢 Dual-Edition Modes (`EDITION=oss | commercial`)

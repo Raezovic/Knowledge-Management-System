@@ -184,11 +184,15 @@ export const api = {
       }>;
     }>('/api/briefings/latest'),
 
-  generateBriefing: () =>
+  getBriefingById: (id: string) =>
+    apiRequest<{ briefing: ExecutiveBriefing }>(`/api/briefings/${id}`),
+
+  generateBriefing: (forceRegenerate = false) =>
     apiRequest<{ message: string; briefing: ExecutiveBriefing }>(
       '/api/briefings/generate',
       {
         method: 'POST',
+        body: JSON.stringify({ forceRegenerate }),
       }
     ),
 

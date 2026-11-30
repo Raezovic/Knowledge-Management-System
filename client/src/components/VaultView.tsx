@@ -24,11 +24,27 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../lib/api.js';
-import { formatBytes, formatIsoDate } from '../lib/utils.js';
+import {
+  formatBytes,
+  formatDynamicMetricValue,
+  formatIsoDate,
+} from '../lib/utils.js';
 import type { ActiveCitation } from './CitationDrawer.js';
 
 interface VaultViewProps {
   onSelectCitation?: (citation: ActiveCitation) => void;
+}
+
+function formatLedgerFigure(rawVal: string, unit: string): string {
+  return formatDynamicMetricValue(rawVal, unit);
+}
+
+function formatMetricDisplayName(rawLabel: string): string {
+  const clean = rawLabel.replace(/_/g, ' ').trim();
+  if (clean.toLowerCase() === 'mrr') return 'Monthly Recurring Revenue (MRR)';
+  if (clean.toLowerCase() === 'arr') return 'Annual Recurring Revenue (ARR)';
+  if (clean.toLowerCase() === 'cac') return 'Customer Acquisition Cost (CAC)';
+  return clean.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 export function VaultView({ onSelectCitation }: VaultViewProps) {
@@ -219,67 +235,166 @@ export function VaultView({ onSelectCitation }: VaultViewProps) {
           </div>
         ) : (
           <div className="space-y-7">
-            {/* Palette-Themed KPI Cards (#244855, #E64833, #874F41) */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {/* Bespoke Editorial Ledger Folios (Full-Surface Palette Contrast + Inset Wells + Corner Emblem) */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {metrics.map((m, idx) => {
-                const topBorderColors = [
-                  'bg-palette-navy',
-                  'bg-palette-coral',
-                  'bg-palette-umber',
+                // 3 Distinct Full-Surface Editorial Themes from our 5-Color Palette (Zero generic top-border stripes)
+                const cardThemes = [
+                  {
+                    wrapper:
+                      'bg-palette-navy text-palette-cream border-palette-navyLight shadow-editorial',
+                    subLabel: 'text-palette-sageLight',
+                    pill: 'bg-palette-navyDark text-palette-cream border-palette-sage/30',
+                    heroNum: 'text-palette-cream',
+                    well: 'bg-palette-navyDark/75 border-palette-sage/20',
+                    wellValue: 'text-palette-coral',
+                    rangeBarBg: 'bg-palette-navyDark',
+                    rangeBarFill: 'bg-palette-coral',
+                    orbColor: '#90AEAD',
+                  },
+                  {
+                    wrapper:
+                      'bg-palette-cream/85 text-palette-navy border-palette-umber/25 shadow-editorial',
+                    subLabel: 'text-palette-umber',
+                    pill: 'bg-white/90 text-palette-umber border-palette-umber/20',
+                    heroNum: 'text-palette-navy',
+                    well: 'bg-white/85 border-palette-creamWarm',
+                    wellValue: 'text-palette-coral',
+                    rangeBarBg: 'bg-palette-creamWarm',
+                    rangeBarFill: 'bg-palette-umber',
+                    orbColor: '#874F41',
+                  },
+                  {
+                    wrapper:
+                      'bg-palette-sage/25 text-palette-navy border-palette-sage shadow-editorial',
+                    subLabel: 'text-palette-umber',
+                    pill: 'bg-white/90 text-palette-navy border-palette-sage',
+                    heroNum: 'text-palette-navy',
+                    well: 'bg-white/90 border-palette-sage/50',
+                    wellValue: 'text-palette-umber',
+                    rangeBarBg: 'bg-white/70',
+                    rangeBarFill: 'bg-palette-navy',
+                    orbColor: '#244855',
+                  },
                 ];
-                const barColor = topBorderColors[idx % topBorderColors.length];
+
+                const theme = cardThemes[idx % cardThemes.length]!;
+                const avgNum = Number(m.averageValue);
+                const maxNum = Number(m.maxValue);
+                const fillRatio =
+                  maxNum > 0
+                    ? Math.min(100, Math.max(18, Math.round((avgNum / maxNum) * 100)))
+                    : 65;
 
                 return (
                   <motion.div
-                    whileHover={{ y: -3 }}
+                    whileHover={{ y: -4 }}
                     key={m.metricKey}
-                    className="relative overflow-hidden bg-palette-creamSoft/80 border border-palette-creamWarm rounded-2xl p-5 shadow-2xs"
+                    className={`relative overflow-hidden border-2 rounded-3xl p-6 flex flex-col justify-between transition-all ${theme.wrapper}`}
                   >
-                    <div className={`absolute top-0 left-0 right-0 h-2 ${barColor}`} />
-                    <div className="flex items-center justify-between text-xs font-semibold text-palette-umber uppercase tracking-wider mt-1">
-                      <span>{m.category}</span>
-                      <span className="px-2.5 py-0.5 bg-white border border-palette-creamWarm rounded-full text-[11px] text-palette-navy">
-                        {m.unit}
-                      </span>
-                    </div>
+                    {/* Subtle Architectural Corner SVG Watermark */}
+                    <svg
+                      className="absolute -right-8 -top-8 w-36 h-36 opacity-15 pointer-events-none"
+                      viewBox="0 0 160 160"
+                      fill="none"
+                    >
+                      <circle
+                        cx="110"
+                        cy="50"
+                        r="60"
+                        stroke={theme.orbColor}
+                        strokeWidth="1.5"
+                        strokeDasharray="4 4"
+                      />
+                      <circle
+                        cx="110"
+                        cy="50"
+                        r="36"
+                        stroke={theme.orbColor}
+                        strokeWidth="1.5"
+                      />
+                    </svg>
 
-                    <div className="font-serif text-lg font-semibold text-palette-navy mt-1.5 capitalize">
-                      {m.metricLabel.replace(/_/g, ' ')}
-                    </div>
+                    {/* Top Folio Header */}
+                    <div className="relative z-10">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[11px] font-bold uppercase tracking-widest ${theme.subLabel}`}
+                        >
+                          Folio 0{idx + 1} // {m.category}
+                        </span>
+                        <span
+                          className={`px-3 py-0.5 border rounded-full text-[11px] font-semibold ${theme.pill}`}
+                        >
+                          {m.dataPoints} {m.dataPoints === 1 ? 'Period' : 'Periods'}
+                        </span>
+                      </div>
 
-                    <div className="mt-4 pt-3.5 border-t border-palette-creamWarm grid grid-cols-2 gap-3">
-                      <div>
-                        <span className="text-[11px] text-palette-umber block">
+                      <h4 className="font-serif text-lg font-semibold mt-2 leading-snug">
+                        {formatMetricDisplayName(m.metricLabel)}
+                      </h4>
+
+                      {/* Primary Hero Figure (Period Average) */}
+                      <div className="mt-4">
+                        <span
+                          className={`text-[11px] font-medium block ${theme.subLabel}`}
+                        >
                           Period Average
                         </span>
-                        <span className="font-serif text-lg font-semibold text-palette-navy">
-                          {m.unit === 'USD' ? `$${m.averageValue}` : m.averageValue}
-                          {m.unit === 'PERCENT' ? '%' : ''}
-                        </span>
+                        <div
+                          className={`font-serif text-3xl sm:text-4xl font-semibold tracking-tight mt-0.5 ${theme.heroNum}`}
+                        >
+                          {formatLedgerFigure(m.averageValue, m.unit)}
+                        </div>
                       </div>
+                    </div>
+
+                    {/* Visual Min -> Average -> Peak Horizon Gauge + Inset Cumulative Well */}
+                    <div className="relative z-10 mt-6 space-y-4">
                       <div>
-                        <span className="text-[11px] text-palette-umber block">
-                          Cumulative Sum
-                        </span>
-                        <span className="font-serif text-lg font-semibold text-palette-coral">
-                          {m.unit === 'USD' ? `$${m.totalSum}` : m.totalSum}
-                          {m.unit === 'PERCENT' ? '%' : ''}
-                        </span>
+                        <div
+                          className={`flex items-center justify-between text-[11px] font-medium mb-1.5 ${theme.subLabel}`}
+                        >
+                          <span>Low: {formatLedgerFigure(m.minValue, m.unit)}</span>
+                          <span>Peak: {formatLedgerFigure(m.maxValue, m.unit)}</span>
+                        </div>
+                        <div
+                          className={`w-full h-2 rounded-full overflow-hidden ${theme.rangeBarBg}`}
+                        >
+                          <div
+                            className={`h-full rounded-full ${theme.rangeBarFill}`}
+                            style={{ width: `${fillRatio}%` }}
+                          />
+                        </div>
                       </div>
-                      <div>
-                        <span className="text-[11px] text-palette-umber block">
-                          Range (Low – Peak)
-                        </span>
-                        <span className="text-xs font-mono font-semibold text-palette-navy">
-                          {m.minValue} – {m.maxValue}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] text-palette-umber block">
-                          Periods Logged
-                        </span>
-                        <span className="text-xs font-mono font-semibold text-palette-navy">
-                          {m.dataPoints} entries
+
+                      {/* Inset Sub-Card Well */}
+                      <div
+                        className={`p-3.5 rounded-2xl border flex items-center justify-between ${theme.well}`}
+                      >
+                        <div>
+                          <span
+                            className={`text-[10px] font-bold uppercase tracking-wider block ${theme.subLabel}`}
+                          >
+                            {m.unit === 'PERCENT'
+                              ? 'Latest Period Reading'
+                              : 'Cumulative Ledger Total'}
+                          </span>
+                          <span
+                            className={`font-serif text-base font-semibold ${theme.wellValue}`}
+                          >
+                            {m.unit === 'PERCENT'
+                              ? formatLedgerFigure(
+                                  m.latestValue ?? m.averageValue,
+                                  m.unit
+                                )
+                              : formatLedgerFigure(m.totalSum, m.unit)}
+                          </span>
+                        </div>
+                        <span
+                          className={`text-[11px] font-mono font-semibold px-2.5 py-1 rounded-lg border ${theme.pill}`}
+                        >
+                          {m.unit}
                         </span>
                       </div>
                     </div>

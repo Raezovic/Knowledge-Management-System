@@ -1,4 +1,7 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -11,6 +14,9 @@ import { briefingsRouter } from './routes/briefings.routes.js';
 import { chatRouter } from './routes/chat.routes.js';
 import { filesRouter } from './routes/files.routes.js';
 import { knowledgeRouter } from './routes/knowledge.routes.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 export function createApp() {
   const app = express();
@@ -30,7 +36,12 @@ export function createApp() {
     helmet({
       contentSecurityPolicy: {
         directives: {
-          defaultSrc: ["'none'"],
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+          imgSrc: ["'self'", 'data:', 'blob:'],
+          connectSrc: ["'self'"],
           frameAncestors: ["'none'"],
         },
       },
@@ -113,7 +124,29 @@ export function createApp() {
   app.use('/api/chat', chatRouter);
   app.use('/api/briefings', briefingsRouter);
 
-  // 8. 404 Catch-All Handler
+  // 8. Production Single-Server Frontend Hosting (Serves compiled Vite React SPA from client/dist)
+  const clientDistPath = path.resolve(__dirname, '../../client/dist');
+  const clientIndexHtml = path.join(clientDistPath, 'index.html');
+
+  if (fs.existsSync(clientIndexHtml)) {
+    app.use(
+      express.static(clientDistPath, {
+        maxAge: '1d',
+        index: false,
+      })
+    );
+
+    // SPA Catch-All for non-API GET requests so client-side routing works seamlessly
+    app.get('*', (req: Request, res: Response, next: NextFunction) => {
+      if (req.path.startsWith('/api') || req.path === '/health') {
+        next();
+        return;
+      }
+      res.sendFile(clientIndexHtml);
+    });
+  }
+
+  // 9. 404 Catch-All Handler
   app.use((req: Request, res: Response) => {
     res.status(404).json({
       error: 'NotFound',

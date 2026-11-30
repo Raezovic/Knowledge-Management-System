@@ -3,6 +3,7 @@ import {
   CalendarBlank,
   Check,
   CheckCircle,
+  ClockCounterClockwise,
   Compass,
   Copy,
   Fire,
@@ -20,7 +21,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import React, { useState } from 'react';
 import { api, type BriefingCitation, type ExecutiveBriefing } from '../lib/api.js';
-import { formatIsoDate } from '../lib/utils.js';
+import { formatIsoDate, getTimeOfDayGreeting } from '../lib/utils.js';
 import type { ActiveCitation } from './CitationDrawer.js';
 
 interface BriefingViewProps {
@@ -51,10 +52,17 @@ export function BriefingView({
 }: BriefingViewProps) {
   const queryClient = useQueryClient();
   const [copiedDispatch, setCopiedDispatch] = useState(false);
+  const [selectedBriefingId, setSelectedBriefingId] = useState<string>('latest');
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['briefings', 'latest'],
     queryFn: api.getLatestBriefing,
+  });
+
+  const historicalQuery = useQuery({
+    queryKey: ['briefings', 'detail', selectedBriefingId],
+    queryFn: () => api.getBriefingById(selectedBriefingId),
+    enabled: selectedBriefingId !== 'latest',
   });
 
   const handleCopyBriefing = async (b: ExecutiveBriefing) => {
@@ -84,8 +92,9 @@ export function BriefingView({
   };
 
   const generateMutation = useMutation({
-    mutationFn: api.generateBriefing,
+    mutationFn: () => api.generateBriefing(true),
     onSuccess: () => {
+      setSelectedBriefingId('latest');
       void queryClient.invalidateQueries({ queryKey: ['briefings', 'latest'] });
     },
   });
@@ -124,7 +133,12 @@ export function BriefingView({
     );
   }
 
-  const briefing = data?.briefing;
+  const briefing =
+    selectedBriefingId === 'latest'
+      ? data?.briefing
+      : (historicalQuery.data?.briefing ?? data?.briefing);
+  const historyList = data?.history ?? [];
+  const timeGreeting = getTimeOfDayGreeting();
 
   return (
     <motion.div
@@ -181,7 +195,7 @@ export function BriefingView({
             </div>
 
             <h1 className="font-serif text-2xl sm:text-4xl font-semibold tracking-tight text-palette-cream leading-tight">
-              Good morning, {firstName}. Here is the state of your business.
+              {timeGreeting}, {firstName}. Here is the state of your business.
             </h1>
 
             <p className="text-sm text-palette-sageLight/90 leading-relaxed max-w-xl">
@@ -192,6 +206,35 @@ export function BriefingView({
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
+            {historyList.length > 1 && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-palette-navyDark/70 border border-palette-cream/20 rounded-2xl text-xs text-palette-cream">
+                <ClockCounterClockwise
+                  weight="duotone"
+                  className="w-4 h-4 text-palette-sage shrink-0"
+                />
+                <select
+                  aria-label="Select Past Dispatch Edition"
+                  value={selectedBriefingId}
+                  onChange={(e) => setSelectedBriefingId(e.target.value)}
+                  className="bg-transparent text-palette-cream text-xs font-semibold focus:outline-none cursor-pointer"
+                >
+                  <option value="latest" className="bg-palette-navy text-palette-cream">
+                    Latest Edition ({formatIsoDate(historyList[0]!.createdAt)})
+                  </option>
+                  {historyList.slice(1).map((item, idx) => (
+                    <option
+                      key={item.id}
+                      value={item.id}
+                      className="bg-palette-navy text-palette-cream"
+                    >
+                      Past Issue #{historyList.length - 1 - idx} —{' '}
+                      {formatIsoDate(item.createdAt)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <motion.button
               whileHover={{ y: -2 }}
               whileTap={{ scale: 0.98 }}
